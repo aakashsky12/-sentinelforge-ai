@@ -41,14 +41,14 @@ def test_trigger_scan_creates_pending_scan(client):
     assert body["branch_id"] == branch["id"]
 
 
-def test_trigger_scan_updates_branch_last_scanned_at(client):
+def test_trigger_scan_does_not_update_branch_last_scanned_at(client):
     headers, branch = _setup_project_with_branch(client, "scandev2@example.com")
     assert branch["last_scanned_at"] is None
 
     client.post("/api/v1/scans", json={"branch_id": branch["id"]}, headers=headers)
 
     updated = client.get(f"/api/v1/repositories/{branch['repository_id']}/branches", headers=headers).json()[0]
-    assert updated["last_scanned_at"] is not None
+    assert updated["last_scanned_at"] is None
 
 
 def test_list_scans_filtered_by_branch(client):

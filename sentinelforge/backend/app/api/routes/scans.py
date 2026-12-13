@@ -1,15 +1,15 @@
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.audit.service import record_audit_event
 from app.database import get_db
 from app.models.project import Branch, Repository, Project
-from app.models.scan import Scan, ScanStatus
+from app.models.scan import Finding, Scan, ScanStatus
 from app.models.user import User, RoleName
-from app.schemas.repository import ScanResponse, ScanTriggerRequest
+from app.schemas.repository import FindingResponse, ScanResponse, ScanTriggerRequest
 from app.security.ownership import get_owned_project_or_404
 from app.security.rbac import get_current_user
 
@@ -32,15 +32,7 @@ def trigger_scan(
     db: Session = Depends(get_db),
     current_user: User = Depends(CAN_MANAGE_PROJECTS),
 ) -> Scan:
-    """Creates a scan record in PENDING status.
-
-    NOTE — Phase boundary: this phase intentionally stops at persisting the
-    scan request. Phase 3 introduces the Celery task queue and the actual
-    scanner engines (code/dependency/secret/...) that pick up PENDING scans,
-    run them asynchronously, move status through RUNNING -> COMPLETED, and
-    populate Findings. Creating the record now means the API contract for
-    "trigger a scan" is already stable before that engine exists.
-    """
+    """Persist a scan for the independent database-backed worker."""
     branch = _get_branch_with_ownership_check(db, request.branch_id, current_user)
 
     scan = Scan(
@@ -50,9 +42,6 @@ def trigger_scan(
     )
     db.add(scan)
     db.flush()
-
-    branch.last_scanned_at = datetime.now(timezone.utc)
-    db.add(branch)
 
     record_audit_event(
         db, user_id=current_user.id, action="scan.trigger", entity_type="scan", entity_id=scan.id
@@ -91,3 +80,9 @@ def get_scan(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Scan not found")
     _get_branch_with_ownership_check(db, scan.branch_id, current_user)
     return scan
+
+
+@router.get("/{scan_id}/findings", response_model=list[FindingResponse])
+def list_findings(scan_id: uuid.UUID, offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=200), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    get_scan(scan_id, db, current_user)
+    return db.query(Finding).filter_by(scan_id=scan_id).order_by(Finding.id).offset(offset).limit(limit).all()

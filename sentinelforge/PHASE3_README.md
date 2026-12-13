@@ -1,0 +1,7 @@
+# Phase 3 — Security scanning MVP
+
+From backend in PowerShell, create and activate a virtual environment, install requirements.txt, copy .env.example to .env and set a fresh JWT_SECRET_KEY (python -c "import secrets; print(secrets.token_urlsafe(64))"). Run `python -m alembic upgrade head`, then `python -m uvicorn app.main:app`. In a second activated terminal in backend run `python -m app.workers.scan_worker`. Both must use the same database. Use a fresh database or back up the old one before migration.
+
+Register/login, create a project, connect a public GitHub repository, select a branch, POST /api/v1/scans with branch_id. Poll GET /api/v1/scans/{id}; GET /api/v1/scans/{id}/findings supports offset and limit. The worker claims pending scans atomically and records results or a sanitized failure. It never executes repository code or extracts files to disk. Archive and finding limits apply. Findings are heuristic, not proof of exploitability. Dependency inspection checks requirements pinning only, not CVEs. Private repos, OSV, comprehensive SAST, Celery/Redis, crash recovery for RUNNING jobs, frontend and cloud are not implemented. A database-backed polling worker was chosen for local simplicity; use one worker for the demo. Existing Phase 2 pending jobs will be picked up. Live GitHub, Windows, PostgreSQL, Docker and exact pinned versions have not been verified. Tests use synthetic archives and mocked downloads.
+
+Verification: 44 tests passed using installed sandbox dependencies with an ephemeral strong JWT key; fresh SQLite migration succeeded.

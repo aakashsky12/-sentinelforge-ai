@@ -70,3 +70,22 @@ class ScanResponse(BaseModel):
     started_at: datetime | None
     finished_at: datetime | None
     created_at: datetime
+
+    commit_sha: str | None = None
+    error_message: str | None = None
+    summary: dict | None = None
+
+
+class FindingResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    scan_id: uuid.UUID
+    type: str
+    title: str
+    description: str | None
+    file_path: str | None
+    line_number: int | None
+    severity: str
+    status: str
+    rule_id: str | None
+    fingerprint: str | None
