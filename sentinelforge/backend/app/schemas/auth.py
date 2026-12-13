@@ -2,14 +2,13 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-from app.models.user import RoleName
 
 
 class RegisterRequest(BaseModel):
     email: EmailStr
     full_name: str = Field(min_length=1, max_length=255)
     password: str = Field(min_length=10, max_length=128)
-    role: RoleName = RoleName.DEVELOPER
+    model_config = ConfigDict(extra="forbid")
 
     @field_validator("password")
     @classmethod

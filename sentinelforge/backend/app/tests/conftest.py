@@ -6,7 +6,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.main import app
-from app.models.user import Role, RoleName
+from app.models.user import Role, RoleName, User
 
 # In-memory SQLite, fresh schema per test function — fast and fully isolated.
 TEST_DATABASE_URL = "sqlite:///:memory:"
@@ -45,15 +45,22 @@ def client(db_session):
 
     app.dependency_overrides[get_db] = override_get_db
     with TestClient(app) as test_client:
+        test_client.test_db = db_session
         yield test_client
     app.dependency_overrides.clear()
 
 
 def register_user(client, email="user@example.com", password="ValidPass123", role="DEVELOPER", full_name="Test User"):
-    return client.post(
+    response = client.post(
         "/api/v1/auth/register",
-        json={"email": email, "full_name": full_name, "password": password, "role": role},
+        json={"email": email, "full_name": full_name, "password": password},
     )
+    if response.status_code == 201 and role != "DEVELOPER":
+        db = client.test_db
+        user = db.query(User).filter_by(email=email).one()
+        user.role_id = db.query(Role).filter_by(name=role).one().id
+        db.commit()
+    return response
 
 
 def login_user(client, email="user@example.com", password="ValidPass123"):

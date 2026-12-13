@@ -83,3 +83,22 @@ def test_project_manager_cannot_trigger_scan(client):
     # correctly returns 403, not 404.
     response = client.post("/api/v1/scans", json={"branch_id": branch["id"]}, headers=pm_headers)
     assert response.status_code == 403
+
+
+def test_scan_isolation_and_admin_access(client):
+    a, branch_a = _setup_project_with_branch(client, 'alice@example.com')
+    b, branch_b = _setup_project_with_branch(client, 'bob@example.com')
+    ids = []
+    for headers, branch in [(a, branch_a), (b, branch_b)]:
+        response = client.post('/api/v1/scans', json={'branch_id': branch['id']}, headers=headers)
+        assert response.status_code == 201
+        ids.append(response.json()['id'])
+    for headers, own, foreign, foreign_branch in [(a, ids[0], ids[1], branch_b), (b, ids[1], ids[0], branch_a)]:
+        response = client.get('/api/v1/scans', headers=headers)
+        assert response.status_code == 200
+        assert [x['id'] for x in response.json()] == [own]
+        assert client.get('/api/v1/scans', params={'branch_id': foreign_branch['id']}, headers=headers).status_code == 404
+        assert client.get(f'/api/v1/scans/{foreign}', headers=headers).status_code == 404
+    register_user(client, email='admin@example.com', role='ADMIN')
+    admin = _auth_header(client, 'admin@example.com')
+    assert {x['id'] for x in client.get('/api/v1/scans', headers=admin).json()} == set(ids)

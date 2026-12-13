@@ -104,7 +104,7 @@ python3 -m alembic downgrade -1
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/auth/register \
   -H "Content-Type: application/json" \
-  -d '{"email":"dev@sentinelforge.io","full_name":"Dana Developer","password":"DevPass123!","role":"DEVELOPER"}'
+  -d '{"email":"dev@sentinelforge.io","full_name":"Dana Developer","password":"DevPass123!"}'
 ```
 
 **Login:**
@@ -143,7 +143,7 @@ Expected: **18 passed**. Tests cover:
 ## Manual Verification Checklist
 
 1. `curl http://127.0.0.1:8000/health` → `{"status":"ok", ...}`
-2. Register two users with different roles (DEVELOPER, ADMIN).
+2. Register a developer. Administrator roles must be assigned through trusted database administration, never public registration.
 3. Log in as DEVELOPER, call `GET /api/v1/users` → expect `403`.
 4. Log in as ADMIN, call `GET /api/v1/users` → expect `200` with both users listed.
 5. Attempt login with a wrong password 5 times, then try the correct password → expect `423 Locked`.

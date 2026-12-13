@@ -80,3 +80,11 @@ def test_access_token_cannot_be_used_as_refresh_token(client):
     tokens = login_user(client).json()
     response = client.post("/api/v1/auth/refresh", json={"refresh_token": tokens["access_token"]})
     assert response.status_code == 401
+
+
+def test_public_registration_cannot_create_admin(client):
+    response = client.post('/api/v1/auth/register', json={
+        'email': 'attacker@example.com', 'full_name': 'Attacker',
+        'password': 'ValidPass123', 'role': 'ADMIN'})
+    assert response.status_code == 422
+    assert login_user(client, email='attacker@example.com').status_code == 401

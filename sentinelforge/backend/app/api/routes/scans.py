@@ -6,9 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.audit.service import record_audit_event
 from app.database import get_db
-from app.models.project import Branch
+from app.models.project import Branch, Repository, Project
 from app.models.scan import Scan, ScanStatus
-from app.models.user import User
+from app.models.user import User, RoleName
 from app.schemas.repository import ScanResponse, ScanTriggerRequest
 from app.security.ownership import get_owned_project_or_404
 from app.security.rbac import get_current_user
@@ -68,7 +68,12 @@ def list_scans(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[Scan]:
-    query = db.query(Scan)
+    query = (db.query(Scan)
+             .join(Branch, Scan.branch_id == Branch.id)
+             .join(Repository, Branch.repository_id == Repository.id)
+             .join(Project, Repository.project_id == Project.id))
+    if current_user.role.name != RoleName.ADMIN.value:
+        query = query.filter(Project.owner_id == current_user.id)
     if branch_id is not None:
         _get_branch_with_ownership_check(db, branch_id, current_user)
         query = query.filter(Scan.branch_id == branch_id)

@@ -21,9 +21,9 @@ def register(request: RegisterRequest, db: Session = Depends(get_db)) -> User:
         # exists via a different error for "already registered".
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Registration failed")
 
-    role = db.query(Role).filter(Role.name == request.role.value).first()
+    role = db.query(Role).filter(Role.name == "DEVELOPER").first()
     if role is None:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid role")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Default role is not configured")
 
     user = User(
         email=request.email,

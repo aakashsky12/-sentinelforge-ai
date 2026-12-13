@@ -7,6 +7,7 @@ not the actual secret values.
 """
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -36,6 +37,14 @@ class Settings(BaseSettings):
     # --- Security ---
     MAX_FAILED_LOGIN_ATTEMPTS: int = 5
     ACCOUNT_LOCKOUT_MINUTES: int = 15
+
+    @model_validator(mode="after")
+    def validate_security(self):
+        if self.ENVIRONMENT not in {"development", "staging", "production"}:
+            raise ValueError("Invalid environment")
+        if self.ENVIRONMENT != "development" and (len(self.JWT_SECRET_KEY) < 32 or self.JWT_SECRET_KEY.startswith("CHANGE_ME")):
+            raise ValueError("Set a strong JWT_SECRET_KEY outside development")
+        return self
 
     # --- Rate limiting ---
     RATE_LIMIT_PER_MINUTE: int = 60

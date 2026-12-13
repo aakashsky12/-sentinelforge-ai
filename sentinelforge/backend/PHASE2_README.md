@@ -29,7 +29,7 @@ Similarly, only **GitHub** is wired up (not GitLab yet), because the `Repository
 | GET | `/api/v1/scans` | any authenticated | List scan history (optional `?branch_id=`) |
 | GET | `/api/v1/scans/{id}` | owner or ADMIN | Get one scan |
 
-`PROJECT_MANAGER` can read everything above but cannot create/connect/trigger — matching the read-only role design from Phase 1.
+`PROJECT_MANAGER` has owner-scoped read access only, like other non-admin roles, and cannot create/connect/trigger. Team membership is not implemented.
 
 ## How GitHub Connection Works
 

@@ -7,6 +7,8 @@ from app.core.config import settings
 app = FastAPI(
     title=settings.APP_NAME,
     version="0.1.0",
+    redoc_url="/redoc" if settings.ENVIRONMENT != "production" else None,
+    openapi_url="/openapi.json" if settings.ENVIRONMENT != "production" else None,
     docs_url="/docs" if settings.ENVIRONMENT != "production" else None,
 )
 
