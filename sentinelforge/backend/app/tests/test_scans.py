@@ -54,8 +54,13 @@ def test_trigger_scan_does_not_update_branch_last_scanned_at(client):
 def test_list_scans_filtered_by_branch(client):
     headers, branch = _setup_project_with_branch(client, "scandev3@example.com")
 
-    client.post("/api/v1/scans", json={"branch_id": branch["id"]}, headers=headers)
-    client.post("/api/v1/scans", json={"branch_id": branch["id"]}, headers=headers)
+    import uuid
+    from app.models.scan import Scan
+    first = client.post("/api/v1/scans", json={"branch_id": branch["id"]}, headers=headers)
+    assert first.status_code == 201
+    client.test_db.get(Scan,uuid.UUID(first.json()["id"])).status = "COMPLETED"
+    client.test_db.commit()
+    assert client.post("/api/v1/scans", json={"branch_id": branch["id"]}, headers=headers).status_code == 201
 
     response = client.get(f"/api/v1/scans?branch_id={branch['id']}", headers=headers)
     assert response.status_code == 200

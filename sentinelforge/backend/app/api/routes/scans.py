@@ -2,6 +2,8 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import case
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.audit.service import record_audit_event
@@ -35,13 +37,22 @@ def trigger_scan(
     """Persist a scan for the independent database-backed worker."""
     branch = _get_branch_with_ownership_check(db, request.branch_id, current_user)
 
+    if branch.repository.provider != "github":
+        raise HTTPException(400, "Demo repositories cannot be scanned online")
+
+    if db.query(Scan).filter(Scan.branch_id==branch.id,Scan.status.in_(["PENDING","RUNNING"])).first():
+        raise HTTPException(409, "A scan is already pending or running for this branch")
     scan = Scan(
         branch_id=branch.id,
         status=ScanStatus.PENDING.value,
         triggered_by=current_user.id,
     )
-    db.add(scan)
-    db.flush()
+    try:
+        db.add(scan)
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "A scan is already pending or running for this branch") from None
 
     record_audit_event(
         db, user_id=current_user.id, action="scan.trigger", entity_type="scan", entity_id=scan.id
@@ -85,4 +96,4 @@ def get_scan(
 @router.get("/{scan_id}/findings", response_model=list[FindingResponse])
 def list_findings(scan_id: uuid.UUID, offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=200), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     get_scan(scan_id, db, current_user)
-    return db.query(Finding).filter_by(scan_id=scan_id).order_by(Finding.id).offset(offset).limit(limit).all()
+    return db.query(Finding).filter_by(scan_id=scan_id).order_by(case({"CRITICAL":0,"HIGH":1,"MEDIUM":2,"UNKNOWN":3,"LOW":4,"NONE":5},value=Finding.severity,else_=3),Finding.id).offset(offset).limit(limit).all()

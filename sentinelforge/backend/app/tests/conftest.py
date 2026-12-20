@@ -1,3 +1,8 @@
+import os
+import secrets
+# Tests create isolated ephemeral signing material; never rely on a shipped secret.
+os.environ.setdefault("JWT_SECRET_KEY", secrets.token_urlsafe(64))
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -7,6 +12,7 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.main import app
 from app.models.user import Role, RoleName, User
+from app.security.rate_limit import reset_rate_limits
 
 # In-memory SQLite, fresh schema per test function — fast and fully isolated.
 TEST_DATABASE_URL = "sqlite:///:memory:"
@@ -37,6 +43,7 @@ def db_session():
 
 @pytest.fixture()
 def client(db_session):
+    reset_rate_limits()
     def override_get_db():
         try:
             yield db_session

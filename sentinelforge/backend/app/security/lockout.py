@@ -19,6 +19,9 @@ def is_locked(user: User) -> bool:
 
 
 def register_failed_attempt(user: User) -> None:
+    if user.locked_until is not None and not is_locked(user):
+        user.failed_login_attempts = 0
+        user.locked_until = None
     user.failed_login_attempts += 1
     if user.failed_login_attempts >= settings.MAX_FAILED_LOGIN_ATTEMPTS:
         user.locked_until = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCOUNT_LOCKOUT_MINUTES)

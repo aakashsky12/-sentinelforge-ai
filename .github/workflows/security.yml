@@ -1,0 +1,42 @@
+name: SentinelForge CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.11', '3.12']
+    defaults:
+      run:
+        working-directory: sentinelforge/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest app/tests -q
+      - run: node --check app/web/app.js
+  security-report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r sentinelforge/backend/requirements.txt
+      - name: Generate report (non-enforcing until team tunes false positives)
+        working-directory: sentinelforge/backend
+        run: |
+          export JWT_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(64))')"
+          python -m app.cli_scan --repo ../.. --output ../../sentinelforge-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-report
+          path: sentinelforge-report.json

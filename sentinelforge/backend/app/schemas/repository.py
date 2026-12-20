@@ -21,12 +21,11 @@ class RepositoryConnectRequest(BaseModel):
     """Only GitHub is supported in this phase; GitLab follows the same
     shape and can be added as a second `provider` value without an API
     change (see PHASE2_README.md)."""
-    url: str = Field(description="e.g. https://github.com/octocat/Hello-World")
+    url: str = Field(max_length=500, description="e.g. https://github.com/octocat/Hello-World")
     access_token: str | None = Field(
         default=None,
-        description="Optional GitHub personal access token, required for private repos "
-        "and recommended to avoid the 60 req/hour unauthenticated rate limit. "
-        "Never stored — used only for this request.",
+        max_length=512,
+        description="Optional request-only token for public repository metadata requests. Private repositories are not supported. Never stored.",
     )
 
     @field_validator("url")

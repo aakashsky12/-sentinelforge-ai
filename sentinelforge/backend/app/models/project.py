@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, String
+from sqlalchemy import DateTime, ForeignKey, Index, String
 from app.db_types import GUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -28,6 +28,7 @@ class Repository(Base):
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id"), nullable=False, index=True)
     provider: Mapped[str] = mapped_column(String(50), nullable=False)  # github | gitlab
     url: Mapped[str] = mapped_column(String(500), nullable=False)
+    canonical_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
     default_branch: Mapped[str] = mapped_column(String(255), default="main", nullable=False)
 
     project: Mapped["Project"] = relationship(back_populates="repositories")
@@ -43,3 +44,6 @@ class Branch(Base):
     last_scanned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     repository: Mapped["Repository"] = relationship(back_populates="branches")
+
+
+Index("uq_repo_project_key", Repository.project_id, Repository.canonical_key, unique=True)

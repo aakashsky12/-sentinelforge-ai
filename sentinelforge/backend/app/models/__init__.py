@@ -16,4 +16,4 @@ from app.models.supply_chain import (  # noqa: F401
     Secret,
     Vulnerability,
 )
-from app.models.user import Role, User  # noqa: F401
+from app.models.user import AuthSession, Role, User  # noqa: F401

@@ -244,8 +244,16 @@ def test_upgrade_legacy_sqlite_and_preserve_findings(tmp_path):
         db.execute("INSERT INTO scans (id,branch_id,status,triggered_by,created_at) VALUES (?,?,?,?,?)", (scan, branch, "COMPLETED", user, now))
         db.execute("INSERT INTO findings (id,scan_id,type,title,severity,status,created_at,rule_id) VALUES (?,?,?,?,?,?,?,?)",
                    (finding, scan, "CODE", "Legacy finding", "HIGH", "OPEN", now, "PY001"))
+        # Preserve old duplicates while preventing additional active jobs.
+        duplicate_repo, pending, duplicate_scan = (str(uuid.uuid4()) for _ in range(3))
+        db.execute("INSERT INTO repositories (id,project_id,provider,url,default_branch) VALUES (?,?,?,?,?)", (duplicate_repo, project, "github", "https://github.com/OCTOCAT/hello-world.git", "main"))
+        for active in (pending,duplicate_scan):
+            db.execute("INSERT INTO scans (id,branch_id,status,triggered_by,created_at) VALUES (?,?,?,?,?)", (active, branch, "PENDING", user, now))
     migrate("upgrade", "head")
     with sqlite3.connect(database) as db:
-        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("phase4_advisory",)
+        assert db.execute("SELECT COUNT(*) FROM repositories").fetchone()==(2,)
+        assert db.execute("SELECT COUNT(*) FROM repositories WHERE canonical_key='octocat/hello-world'").fetchone()==(1,)
+        assert db.execute("SELECT status,COUNT(*) FROM scans GROUP BY status ORDER BY status").fetchall()==[("COMPLETED",1),("FAILED",1),("PENDING",1)]
+        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("phase9_security",)
         assert db.execute("SELECT title,advisory FROM findings WHERE id=?", (finding,)).fetchone() == ("Legacy finding", None)
         assert not db.execute("PRAGMA foreign_key_check").fetchall()

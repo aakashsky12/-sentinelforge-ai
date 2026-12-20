@@ -268,12 +268,13 @@ def check_dependencies(locations, emit, *, client=None):
         for advisory in advisories:
             # Conditional flags belong to the actual declaration, not the cache entry.
             metadata = {**advisory, "conditional": pin.conditional}
-            emit("DEPENDENCY", "OSV001",
+            emitted = emit("DEPENDENCY", "OSV001",
                  f"{pin.name} {pin.version}: {metadata['id']}", metadata["severity"],
                  path, line, "Known advisory for the declared package version. "
                  "Review the advisory, test an appropriate update, and rescan.",
                  advisory=metadata)
-            stats["advisory_findings"] += 1
+            if emitted is not False:
+                stats["advisory_findings"] += 1
     stats["checked"] = sum(complete for _, complete in cache.values())
     stats["incomplete"] = len(cache) - stats["checked"]
     stats["not_checked"] = stats["unique_pins"] - len(cache)

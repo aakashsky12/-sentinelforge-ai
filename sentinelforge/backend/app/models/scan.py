@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, text
 from app.db_types import GUID, PortableJSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -74,3 +74,7 @@ class Finding(Base):
     advisory: Mapped[dict | None] = mapped_column(PortableJSON(), nullable=True)
 
     scan: Mapped["Scan"] = relationship(back_populates="findings")
+
+
+# Both supported SQL dialects enforce at most one active job per branch.
+Index("uq_scans_active_branch", Scan.branch_id, unique=True, sqlite_where=text("status IN ('PENDING', 'RUNNING')"), postgresql_where=text("status IN ('PENDING', 'RUNNING')"))

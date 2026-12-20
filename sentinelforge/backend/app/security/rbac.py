@@ -6,12 +6,13 @@ account is rejected even with a still-valid token). `require_role(...)` is a
 dependency factory used on routes to restrict access to specific roles.
 """
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.user import RoleName, User
+from app.models.user import AuthSession, RoleName, User
 from app.security.jwt import get_token_payload
 
 
@@ -22,13 +23,19 @@ def get_current_user(
     user_id = payload.get("sub")
     try:
         user = db.get(User, uuid.UUID(user_id))
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, AttributeError):
         user = None
 
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is disabled")
+    # Session rows are required even for access tokens. Pre-upgrade, expired
+    # and logged-out tokens cannot be used.
+    session = db.query(AuthSession).filter(AuthSession.id == uuid.UUID(payload["sid"]), AuthSession.user_id == user.id,
+        AuthSession.revoked_at.is_(None), AuthSession.expires_at > datetime.now(timezone.utc)).first()
+    if session is None:
+        raise HTTPException(401, "Session expired or revoked")
     return user
 
 

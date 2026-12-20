@@ -50,7 +50,10 @@ def test_account_locks_after_max_failed_attempts(client):
 
     # Even the CORRECT password is now rejected because the account is locked.
     response = login_user(client, email="lockme@example.com", password="ValidPass123")
-    assert response.status_code == 423
+    assert response.status_code == 401
+    from app.models.user import User
+    from app.security.lockout import is_locked
+    assert is_locked(client.test_db.query(User).filter_by(email="lockme@example.com").one())
 
 
 def test_successful_login_resets_failed_attempt_counter(client):

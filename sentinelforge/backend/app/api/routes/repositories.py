@@ -2,6 +2,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app.audit.service import record_audit_event
 from app.database import get_db
@@ -55,21 +56,30 @@ async def connect_repository(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
+    canonical_key = f"{owner}/{repo_name}".lower()
+    if db.query(Repository).filter_by(project_id=project.id,canonical_key=canonical_key).first():
+        raise HTTPException(409, "Repository already connected to this project")
     try:
         metadata = await github.fetch_repository_metadata(owner, repo_name, request.access_token)
     except github.RepositoryNotAccessible as exc:
         raise github.to_http_exception(exc) from exc
 
+    if metadata.get("private") or metadata.get("visibility") in {"private", "internal"}:
+        raise HTTPException(400, "Private repository scanning is not supported; connect a public repository")
     repository = Repository(
         project_id=project.id,
         provider="github",
-        url=request.url,
+        url=request.url.strip(),
+        canonical_key=canonical_key,
         default_branch=metadata.get("default_branch", "main"),
     )
-    db.add(repository)
-    db.flush()
-
-    await _sync_branches_from_github(db, repository, request.access_token)
+    try:
+        db.add(repository)
+        db.flush()
+        await _sync_branches_from_github(db, repository, request.access_token)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409,"Repository already connected to this project") from None
 
     record_audit_event(
         db,
@@ -121,6 +131,8 @@ async def sync_repository_branches(
     """Re-fetch the branch list from GitHub — call this if branches were
     added/renamed upstream since the repo was connected."""
     repository = _get_repository_or_404(db, repository_id, current_user)
+    if repository.provider != "github":
+        raise HTTPException(400, "Demo repositories cannot be synchronized")
     branches = await _sync_branches_from_github(db, repository, access_token=None)
     record_audit_event(
         db, user_id=current_user.id, action="repository.sync", entity_type="repository", entity_id=repository.id

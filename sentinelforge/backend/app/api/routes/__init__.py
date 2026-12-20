@@ -12,3 +12,8 @@ api_router.include_router(users_router)
 api_router.include_router(projects_router)
 api_router.include_router(repositories_router)
 api_router.include_router(scans_router)
+
+from app.api.routes.platform import router as platform_router
+api_router.include_router(platform_router)
+from app.api.routes.demo import router as demo_router
+api_router.include_router(demo_router)
