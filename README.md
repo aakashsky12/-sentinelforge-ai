@@ -1,10 +1,10 @@
-﻿# SentinelForge AI
+# SentinelForge AI
 
 A modular DevSecOps platform designed to automate repository security scanning, vulnerability detection and AI-assisted security analysis.
 
 ## Current Status
 
-Phase 3 completed | Active development
+Phase 4 implemented | Active development
 
 ## Implemented Features
 
@@ -19,6 +19,9 @@ Phase 3 completed | Active development
 - Unpinned dependency detection
 - Docker configuration checks
 - Security findings API
+- OSV vulnerability intelligence for exact PyPI requirements pins
+- Advisory IDs, CVE aliases, published CVSS scores and candidate fixed versions
+- Explicit vulnerability intelligence coverage and fail-soft service errors
 - Project-level access control
 
 ## Technology Stack
@@ -56,13 +59,15 @@ Phase 3 completed | Active development
 | v2.0 | GitHub repository integration |
 | v2.1 | Security hardening |
 | v3.0 | Automated security scanning |
+| Phase 4 | Dependency vulnerability intelligence (pending release tag) |
 
 ## Testing
 
 - Phase 1: 18 tests passed
 - Phase 2.1: 40 tests passed
 - Phase 3: 44 tests passed
-- Live public GitHub repository scan completed
+- Live public GitHub repository scan completed (Phase 3)
+- See [Phase 4 verification and setup](sentinelforge/PHASE4_README.md) for test details.
 
 ## Local Installation
 
@@ -92,7 +97,7 @@ API documentation: http://localhost:8000/docs
 - [x] Phase 2 - Repository integration
 - [x] Phase 2.1 - Security hardening
 - [x] Phase 3 - Automated security scanner
-- [ ] Phase 4 - CVE and vulnerability intelligence
+- [x] Phase 4 - CVE and vulnerability intelligence (PyPI MVP)
 - [ ] AI-powered risk analysis
 - [ ] AI-assisted remediation
 - [ ] Interactive security dashboard
@@ -102,7 +107,7 @@ API documentation: http://localhost:8000/docs
 ## Limitations
 
 This project is under active development.
-Scanner findings are heuristic and may contain false positives.
+Heuristic findings may contain false positives. OSV identifies published advisories for declared direct Python dependency versions; a zero-result lookup does not guarantee safety. Other ecosystems, dependency resolution and AI features are not implemented yet.
 Docker and PostgreSQL deployment remain unverified.
 Historical versions contain known security weaknesses.
 Not currently recommended for production use.

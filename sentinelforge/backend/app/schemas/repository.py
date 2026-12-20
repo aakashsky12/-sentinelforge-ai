@@ -89,3 +89,4 @@ class FindingResponse(BaseModel):
     status: str
     rule_id: str | None
     fingerprint: str | None
+    advisory: dict | None = None

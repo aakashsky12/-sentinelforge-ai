@@ -62,7 +62,7 @@ class Finding(Base):
     description: Mapped[str | None] = mapped_column(String(4000), nullable=True)
     file_path: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     line_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    severity: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # LOW/MEDIUM/HIGH/CRITICAL
+    severity: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # NONE/LOW/MEDIUM/HIGH/CRITICAL/UNKNOWN
     status: Mapped[str] = mapped_column(String(20), default=FindingStatus.OPEN.value, nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
@@ -70,5 +70,7 @@ class Finding(Base):
 
     rule_id: Mapped[str | None] = mapped_column(String(100))
     fingerprint: Mapped[str | None] = mapped_column(String(64))
+
+    advisory: Mapped[dict | None] = mapped_column(PortableJSON(), nullable=True)
 
     scan: Mapped["Scan"] = relationship(back_populates="findings")

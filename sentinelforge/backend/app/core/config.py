@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     # --- Redis / Celery (used from Phase 3 onward) ---
     REDIS_URL: str = "redis://localhost:6379/0"
 
+    # --- OSV vulnerability intelligence (optional operator network settings) ---
+    OSV_HTTPS_PROXY: str | None = None
+    OSV_CA_BUNDLE: str | None = None
+
     # --- JWT / Auth ---
     JWT_SECRET_KEY: str = "CHANGE_ME_IN_PRODUCTION"
     JWT_ALGORITHM: str = "HS256"

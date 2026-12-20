@@ -9,6 +9,7 @@ from urllib.parse import quote
 
 import httpx
 from app.integrations.github import parse_github_url
+from app.scanners.osv import check_dependencies, parse_pin
 
 MAX_BYTES = 20 * 1024 * 1024
 MAX_FILES = 5000
@@ -36,18 +37,24 @@ def download_snapshot(url, branch):
     return sha, bytes(data)
 
 
-def analyze_snapshot(data):
+def analyze_snapshot(data, *, osv_client=None):
     if len(data) > MAX_BYTES:
         raise ValueError('Archive too large')
     findings = []
     total = 0
     skipped = 0
     dependencies = 0
-    def emit(kind, rule, title, severity, path, line, advice):
+    skipped_requirements = 0
+    pinned = []
+    def emit(kind, rule, title, severity, path, line, advice, *, advisory=None):
         if len(findings) >= 1000:
             raise ValueError('Finding limit exceeded')
-        fingerprint = hashlib.sha256(f'{rule}:{path}:{line}'.encode()).hexdigest()
-        findings.append(dict(type=kind, rule_id=rule, title=title, severity=severity, file_path=path[:1000], line_number=line, description=advice, fingerprint=fingerprint))
+        identity = advisory['id'] if advisory else ''
+        fingerprint_input = f"{rule}:{path}:{line}"
+        if advisory:
+            fingerprint_input += f":{identity}"
+        fingerprint = hashlib.sha256(fingerprint_input.encode()).hexdigest()
+        findings.append(dict(type=kind, rule_id=rule, title=title, severity=severity, file_path=path[:1000], line_number=line, description=advice, fingerprint=fingerprint, advisory=advisory))
     with tarfile.open(fileobj=io.BytesIO(data), mode='r|gz') as archive:
         for count, member in enumerate(archive, 1):
             if count > MAX_FILES:
@@ -76,10 +83,18 @@ def analyze_snapshot(data):
             for n, line in enumerate(text.splitlines(), 1):
                 if re.search(r'(?i)\b(?:password|api[_-]?key|secret|token)\s*[:=]\s*[\"\'][^\"\'\s]{8,}[\"\']', line):
                     emit('SECRET','SECRET001','Potential hardcoded credential','HIGH',path,n,'Remove the credential, rotate it if real, and use a secret store. Value withheld.')
-                if path.endswith('requirements.txt') and line.strip() and not line.lstrip().startswith(('#','-')):
-                    dependencies += 1
-                    if not re.fullmatch(r'[\w.\-]+==[\w.\-]+(?:\s*#.*)?',line.strip()):
-                        emit('DEPENDENCY','DEP001','Dependency not exactly pinned','LOW',path,n,'Review and pin a tested dependency version. This is not a CVE check.')
+                if path.rsplit('/', 1)[-1].lower() == 'requirements.txt':
+                    stripped = line.strip()
+                    if stripped and not stripped.startswith('#'):
+                        if stripped.startswith('-'):
+                            skipped_requirements += 1
+                        else:
+                            dependencies += 1
+                            pin = parse_pin(line)
+                            if pin is None:
+                                emit('DEPENDENCY','DEP001','Dependency not exactly pinned or unsupported','LOW',path,n,'Review and pin a tested package version. No OSV lookup was performed for this entry.')
+                            else:
+                                pinned.append((pin, path, n))
                 if path.split('/')[-1].lower() == 'dockerfile' and re.match(r'(?i)^\s*FROM\s+\S+:latest\b',line):
                     emit('CONTAINER','DOCKER001','Mutable latest image tag','MEDIUM',path,n,'Pin a reviewed image digest.')
             if path.endswith('.py'):
@@ -94,4 +109,7 @@ def analyze_snapshot(data):
                             emit('CODE','PY001','Dynamic code execution','HIGH',path,node.lineno,'Avoid executing untrusted input; use a safe parser or explicit dispatch.')
                         if any(k.arg == 'shell' and isinstance(k.value,ast.Constant) and k.value.value is True for k in node.keywords):
                             emit('CODE','PY002','Shell execution enabled','MEDIUM',path,node.lineno,'Review command construction; prefer argument lists and shell=False.')
-    return findings, {'findings':len(findings),'skipped_files_or_parse_errors':skipped,'requirements_entries':dependencies}
+    intelligence = check_dependencies(pinned, emit, client=osv_client)
+    intelligence['unresolved_entries'] = dependencies - len(pinned)
+    intelligence['ignored_option_lines'] = skipped_requirements
+    return findings, {'findings':len(findings),'skipped_files_or_parse_errors':skipped,'requirements_entries':dependencies,'vulnerability_intelligence':intelligence}
